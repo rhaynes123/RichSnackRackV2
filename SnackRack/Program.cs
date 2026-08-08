@@ -69,6 +69,9 @@ if (!app.Environment.IsEnvironment("Testing"))
     using var serviceScope = app.Services.CreateScope();
     var context = serviceScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     context.Database.Migrate();
+
+    var store = serviceScope.ServiceProvider.GetRequiredService<IDocumentStore>();
+    await store.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
 }
 
 // Configure the HTTP request pipeline.
