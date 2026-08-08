@@ -1,12 +1,18 @@
+using Marten;
 using Microsoft.EntityFrameworkCore;
 using SnackRack.Data;
-using SnackRack.Data.Extensions;
 using SnackRack.Pages.Features.Customers;
+using SnackRack.Pages.Features.Orders.Events;
 using SnackRack.Pages.Features.Products;
 
 namespace SnackRack.Pages.Features.Orders;
 
-public class AddItemToOrderCommand(ApplicationDbContext db, ILogger<AddItemToOrderCommand> logger)
+// ponytail: Submit/Cancel/ExpireStale still write to EF directly in slice 1;
+//           their events land in Marten in slice 2.
+public class AddItemToOrderCommand(
+    ApplicationDbContext db,
+    ILogger<AddItemToOrderCommand> logger,
+    IDocumentSession session)
 {
     public async Task<List<OrderItem>> ExecuteAsync(Guid orderId, Guid productId, Customer? customer)
     {
@@ -17,45 +23,55 @@ public class AddItemToOrderCommand(ApplicationDbContext db, ILogger<AddItemToOrd
             return [];
         }
 
-        var pendingOrder = await db.Orders
-            .Include(o => o.OrderItems)
-            .FirstOrDefaultAsync(o => o.Id == orderId) ?? new Order
-        {
-            Id = orderId,
-            Customer = customer ?? new Customer(),
-            Status = OrderStatus.Pending,
-            OrderItems = new List<OrderItem>()
-        };
+        var streamState = await session.Events.FetchStreamStateAsync(orderId);
+        var now = DateTimeOffset.UtcNow;
 
-        if (pendingOrder.Status == OrderStatus.Submitted)
-            return pendingOrder.OrderItems.ToList();
-
-        var existing = pendingOrder.OrderItems.FirstOrDefault(i => i.ProductId == product.Id);
-        if (existing != null)
+        if (streamState is null)
         {
-            existing.Quantity++;
+            var orderCustomer = await EnsureCustomerAsync(customer);
+
+            session.Events.StartStream<OrderAggregate>(
+                orderId,
+                new OrderCreated(orderId, orderCustomer.Id, now),
+                new ItemAddedToOrder(orderId, product.Id, product.Name, product.Price, 1, now));
         }
         else
         {
-            pendingOrder.OrderItems.Add(new OrderItem
-            {
-                ProductId = product.Id,
-                ProductName = product.Name,
-                Price = product.Price,
-                Quantity = 1
-            });
+            var existingOrder = await EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+                EntityFrameworkQueryableExtensions.Include(
+                    EntityFrameworkQueryableExtensions.AsNoTracking(db.Orders),
+                    o => o.OrderItems),
+                o => o.Id == orderId);
+
+            if (existingOrder is { Status: OrderStatus.Submitted })
+                return existingOrder.OrderItems.ToList();
+
+            session.Events.Append(
+                orderId,
+                new ItemAddedToOrder(orderId, product.Id, product.Name, product.Price, 1, now));
         }
 
-        if (!await db.Orders.AnyAsync(o => o.Id == orderId))
-            await db.Orders.AddAsync(pendingOrder);
+        await session.SaveChangesAsync();
 
+        var refreshed = await EntityFrameworkQueryableExtensions.FirstAsync(
+            EntityFrameworkQueryableExtensions.Include(
+                EntityFrameworkQueryableExtensions.AsNoTracking(db.Orders),
+                o => o.OrderItems),
+            o => o.Id == orderId);
+        return refreshed.OrderItems.ToList();
+    }
+
+    private async Task<Customer> EnsureCustomerAsync(Customer? customer)
+    {
+        var orderCustomer = customer ?? new Customer();
+        if (await EntityFrameworkQueryableExtensions.AnyAsync(db.Customers, c => c.Id == orderCustomer.Id))
+            return orderCustomer;
+
+        db.Customers.Add(orderCustomer);
         await db.SaveChangesAsync();
-        return pendingOrder.OrderItems.ToList();
+        return orderCustomer;
     }
 
     private async Task<Product?> GetProduct(Guid id) =>
-        await db.Products.FirstOrDefaultAsync(p => p.Id == id);
-
-    private async Task<Product?> GetProduct(string name) =>
-        await db.Products.FirstOrDefaultAsync(p => DbFunctions.RemoveHyphens(p.Name) == name);
+        await EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(db.Products, p => p.Id == id);
 }

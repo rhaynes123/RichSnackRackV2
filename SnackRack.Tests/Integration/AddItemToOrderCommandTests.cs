@@ -1,3 +1,4 @@
+using Marten;
 using Microsoft.Extensions.Logging.Abstractions;
 using SnackRack.Pages.Features.Customers;
 using SnackRack.Pages.Features.Orders;
@@ -10,13 +11,12 @@ public class AddItemToOrderCommandTests(TestDatabaseFixture fixture)
 {
     private readonly TestDatabaseFixture _fixture = fixture;
 
-    private AddItemToOrderCommand BuildCommand() =>
-        new(_fixture.DbContext, NullLogger<AddItemToOrderCommand>.Instance);
+    private AddItemToOrderCommand BuildCommand(IDocumentSession session) =>
+        new(_fixture.DbContext, NullLogger<AddItemToOrderCommand>.Instance, session);
 
     [Fact]
     public async Task ExecuteAsync_NewOrder_AddsItemWithQuantityOne()
     {
-        // Arrange
         var product = new Product
         {
             Id = Guid.CreateVersion7(),
@@ -31,10 +31,9 @@ public class AddItemToOrderCommandTests(TestDatabaseFixture fixture)
 
         var orderId = Guid.CreateVersion7();
 
-        // Act
-        var items = await BuildCommand().ExecuteAsync(orderId, product.Id, null);
+        await using var session = _fixture.DocumentStore.LightweightSession();
+        var items = await BuildCommand(session).ExecuteAsync(orderId, product.Id, null);
 
-        // Assert
         Assert.Single(items);
         Assert.Equal(product.Id, items[0].ProductId);
         Assert.Equal(1, items[0].Quantity);
@@ -43,7 +42,6 @@ public class AddItemToOrderCommandTests(TestDatabaseFixture fixture)
     [Fact]
     public async Task ExecuteAsync_ExistingItemInOrder_IncrementsQuantity()
     {
-        // Arrange
         var product = new Product
         {
             Id = Guid.CreateVersion7(),
@@ -57,15 +55,15 @@ public class AddItemToOrderCommandTests(TestDatabaseFixture fixture)
         _fixture.DbContext.ChangeTracker.Clear();
 
         var orderId = Guid.CreateVersion7();
-        var command = BuildCommand();
 
-        // Act — add the same product twice
-        await command.ExecuteAsync(orderId, product.Id, null);
+        await using (var session = _fixture.DocumentStore.LightweightSession())
+            await BuildCommand(session).ExecuteAsync(orderId, product.Id, null);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var items = await command.ExecuteAsync(orderId, product.Id, null);
+        List<OrderItem> items;
+        await using (var session = _fixture.DocumentStore.LightweightSession())
+            items = await BuildCommand(session).ExecuteAsync(orderId, product.Id, null);
 
-        // Assert
         Assert.Single(items);
         Assert.Equal(2, items[0].Quantity);
     }
@@ -73,7 +71,6 @@ public class AddItemToOrderCommandTests(TestDatabaseFixture fixture)
     [Fact]
     public async Task ExecuteAsync_TwoDistinctProducts_CreatesTwoLineItems()
     {
-        // Arrange
         var product1 = new Product
         {
             Id = Guid.CreateVersion7(),
@@ -95,14 +92,15 @@ public class AddItemToOrderCommandTests(TestDatabaseFixture fixture)
         _fixture.DbContext.ChangeTracker.Clear();
 
         var orderId = Guid.CreateVersion7();
-        var command = BuildCommand();
 
-        // Act
-        await command.ExecuteAsync(orderId, product1.Id, null);
+        await using (var session = _fixture.DocumentStore.LightweightSession())
+            await BuildCommand(session).ExecuteAsync(orderId, product1.Id, null);
         _fixture.DbContext.ChangeTracker.Clear();
-        var items = await command.ExecuteAsync(orderId, product2.Id, null);
 
-        // Assert
+        List<OrderItem> items;
+        await using (var session = _fixture.DocumentStore.LightweightSession())
+            items = await BuildCommand(session).ExecuteAsync(orderId, product2.Id, null);
+
         Assert.Equal(2, items.Count);
         Assert.Contains(items, i => i.ProductId == product1.Id);
         Assert.Contains(items, i => i.ProductId == product2.Id);
@@ -111,13 +109,11 @@ public class AddItemToOrderCommandTests(TestDatabaseFixture fixture)
     [Fact]
     public async Task ExecuteAsync_UnknownProductId_ReturnsEmptyList()
     {
-        // Arrange
         var orderId = Guid.CreateVersion7();
 
-        // Act
-        var items = await BuildCommand().ExecuteAsync(orderId, Guid.NewGuid(), null);
+        await using var session = _fixture.DocumentStore.LightweightSession();
+        var items = await BuildCommand(session).ExecuteAsync(orderId, Guid.NewGuid(), null);
 
-        // Assert
         Assert.Empty(items);
     }
 }

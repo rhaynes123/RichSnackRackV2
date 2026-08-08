@@ -1,7 +1,11 @@
+using JasperFx;
+using JasperFx.Events.Projections;
+using Marten;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using SnackRack.Data;
 using SnackRack.Areas.Identity.Data;
+using SnackRack.Data;
+using SnackRack.Pages.Features.Orders;
 using SnackRack.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +19,16 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
         builder.Configuration.GetConnectionString("DefaultConnection"),
         o => o.UseVector()
     ));
+
+builder.Services.AddMarten(opts =>
+    {
+        opts.Connection(connectionString);
+        opts.AutoCreateSchemaObjects = builder.Environment.IsDevelopment()
+            ? AutoCreate.CreateOrUpdate
+            : AutoCreate.None;
+    })
+    .UseLightweightSessions()
+    .AddProjectionWithServices<OrderReadModelProjection>(ProjectionLifecycle.Inline, ServiceLifetime.Scoped);
 
 builder.Services.AddHttpClient<IEmbeddingService, OllamaEmbeddingService>();
 

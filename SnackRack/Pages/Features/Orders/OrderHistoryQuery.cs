@@ -22,6 +22,7 @@ public class OrderHistoryQuery(ApplicationDbContext db, ILogger<OrderHistoryQuer
     {
         var orderItems = db.Orders
             .Where(o => o.Customer.UserId == userId)
+            .Where(o => o.Status != OrderStatus.Pending && o.Status != OrderStatus.Cancelled)
             .SelectMany(o => o.OrderItems, (o, item) => new { Order = o, Item = item });
 
         var userReviews = db.Reviews

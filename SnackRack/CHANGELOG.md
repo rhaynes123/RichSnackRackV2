@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Marten event store** integrated alongside EF Core (shared `public` schema). Orders now start as event streams: `AddItemToOrderCommand` appends `OrderCreated` + `ItemAddedToOrder` events, and `OrderReadModelProjection` (inline, scoped) keeps the existing EF `orders` / `order_items` tables in sync as a read model. Registered via `AddProjectionWithServices<T>(Inline, Scoped)`. `Submit`, `Cancel`, and `ExpireStale` still write to EF directly for slice 1 (flagged in code with `ponytail:` comments).
+- **`OrderAggregate`, `OrderReadModelProjection`, `Events/OrderEvents.cs`** — new event-sourcing types under `Pages/Features/Orders`.
+
+### Fixed
+- **`OrderHistoryQuery`** — added missing `Status != Pending && Status != Cancelled` filter to match the query's documented intent and the corresponding integration test.
+
+### Tests
+- **`OrderEventStreamTests`** — three integration tests: aggregate state from events, projection populates the EF read model, same-product append increments quantity.
+- **`TestDatabaseFixture`** — now builds a mini DI container exposing both `ApplicationDbContext` and Marten's `IDocumentStore` against the shared Testcontainers Postgres.
+
 ### Tests
 - **`CreateOrderDemoTests`** — headed Playwright demo test that opens a visible Chromium browser with 800 ms slow-mo and walks through selecting two products on the Create Order page. Tagged `[Trait("Category", "Demo")]` so it is excluded from normal test runs; run explicitly with `--filter "Category=Demo"`.
 - **`default.runsettings`** — added to `SnackRack.Tests.UI` with `TestCaseFilter=Category!=Demo` (referenced via `VSTestRunSettingsFile` in the `.csproj`) to prevent headed demo tests from running automatically.
