@@ -51,7 +51,7 @@ public class ProductSearchBenchmarks
         var embeddingMock = new Mock<IEmbeddingService>();
         embeddingMock
             .Setup(m => m.GetEmbeddingAsync(It.IsAny<string>()))
-            .ReturnsAsync(Result<float[]>.Success(unitVector));
+            .ReturnsAsync(new EmbeddingSuccess(unitVector));
 
         _query = new ProductSearchQuery(_db, embeddingMock.Object, NullLogger<ProductSearchQuery>.Instance);
     }

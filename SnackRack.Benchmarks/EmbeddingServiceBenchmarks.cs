@@ -1,7 +1,5 @@
-using System.Net;
-using System.Text;
 using BenchmarkDotNet.Attributes;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using SnackRack.Services;
 
@@ -12,31 +10,28 @@ namespace SnackRack.Benchmarks;
 public class EmbeddingServiceBenchmarks
 {
     private OllamaEmbeddingService _service = null!;
-    private string _json = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        var floats = Enumerable.Range(0, 768).Select(i => (float)i / 768);
-        _json = $"{{\"embedding\":[{string.Join(",", floats)}]}}";
-
-        var client = new HttpClient(new FakeHandler(() => _json));
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Ollama:BaseUrl"] = "http://localhost:11434" })
-            .Build();
-
-        _service = new OllamaEmbeddingService(client, config, NullLogger<OllamaEmbeddingService>.Instance);
+        var vector = Enumerable.Range(0, 768).Select(i => (float)i / 768).ToArray();
+        var generator = new FakeGenerator(vector);
+        _service = new OllamaEmbeddingService(generator, NullLogger<OllamaEmbeddingService>.Instance);
     }
 
     [Benchmark]
-    public Task<Result<float[]>> GetEmbedding() => _service.GetEmbeddingAsync("chocolate chip cookie");
+    public Task<EmbeddingResult> GetEmbedding() => _service.GetEmbeddingAsync("chocolate chip cookie");
 
-    private sealed class FakeHandler(Func<string> jsonFactory) : HttpMessageHandler
+    private sealed class FakeGenerator(float[] vector) : IEmbeddingGenerator<string, Embedding<float>>
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(jsonFactory(), Encoding.UTF8, "application/json")
-            });
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<GeneratedEmbeddings<Embedding<float>>>([new Embedding<float>(vector)]);
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose() { }
     }
 }
