@@ -1,31 +1,26 @@
-using System.Net;
-using System.Text;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using SnackRack.Services;
 
 namespace SnackRack.Tests.Unit;
 
+/// <summary>
+/// After the swap to OllamaSharp's IEmbeddingGenerator, OllamaEmbeddingService is a
+/// thin adapter: it guards null/empty input, delegates to IEmbeddingGenerator, and
+/// maps exceptions to EmbeddingFailure. URL routing and HTTP status-code handling
+/// are now OllamaSharp's responsibility and are not re-tested here.
+/// </summary>
 public class OllamaEmbeddingServiceTests
 {
-    private static IConfiguration BuildConfig(string baseUrl = "http://localhost:11434") =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Ollama:BaseUrl"] = baseUrl })
-            .Build();
-
-    private static HttpClient BuildClient(HttpResponseMessage response) =>
-        new(new FakeHandler(response));
-
-    // ── Happy path ──────────────────────────────────────────────────────────
+    private static OllamaEmbeddingService BuildSut(IEmbeddingGenerator<string, Embedding<float>> generator) =>
+        new(generator, NullLogger<OllamaEmbeddingService>.Instance);
 
     [Fact]
-    public async Task GetEmbeddingAsync_ReturnsFloatArray_WhenOllamaResponds()
+    public async Task GetEmbeddingAsync_ReturnsSuccess_WhenGeneratorYieldsVector()
     {
         var expected = new float[] { 0.1f, 0.2f, 0.3f };
-        var json = $"{{\"embedding\":[{string.Join(",", expected)}]}}";
-        var response = OkJson(json);
+        var sut = BuildSut(new FakeGenerator(_ => Task.FromResult(MakeEmbeddings(expected))));
 
-        var sut = new OllamaEmbeddingService(BuildClient(response), BuildConfig(), NullLogger<OllamaEmbeddingService>.Instance);
         var result = await sut.GetEmbeddingAsync("salty snacks");
 
         var success = Assert.IsType<EmbeddingSuccess>(result.Value);
@@ -33,46 +28,16 @@ public class OllamaEmbeddingServiceTests
     }
 
     [Fact]
-    public async Task GetEmbeddingAsync_ReturnsCorrectDimensionCount()
+    public async Task GetEmbeddingAsync_PreservesDimensionCount()
     {
         var floats = Enumerable.Range(0, 768).Select(i => (float)i / 768).ToArray();
-        var json = $"{{\"embedding\":[{string.Join(",", floats)}]}}";
+        var sut = BuildSut(new FakeGenerator(_ => Task.FromResult(MakeEmbeddings(floats))));
 
-        var sut = new OllamaEmbeddingService(BuildClient(OkJson(json)), BuildConfig(), NullLogger<OllamaEmbeddingService>.Instance);
         var result = await sut.GetEmbeddingAsync("test");
 
         var success = Assert.IsType<EmbeddingSuccess>(result.Value);
         Assert.Equal(768, success.Vector.Length);
     }
-
-    // ── URL routing ─────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetEmbeddingAsync_PostsToCorrectEndpoint()
-    {
-        string? capturedUrl = null;
-        var handler = new CapturingHandler(OkJson("{\"embedding\":[0.1]}"), u => capturedUrl = u);
-
-        var sut = new OllamaEmbeddingService(new HttpClient(handler), BuildConfig("http://my-ollama:5000"), NullLogger<OllamaEmbeddingService>.Instance);
-        await sut.GetEmbeddingAsync("test");
-
-        Assert.Equal("http://my-ollama:5000/api/embeddings", capturedUrl);
-    }
-
-    [Fact]
-    public async Task GetEmbeddingAsync_FallsBackToDefaultUrl_WhenConfigMissing()
-    {
-        string? capturedUrl = null;
-        var handler = new CapturingHandler(OkJson("{\"embedding\":[0.1]}"), u => capturedUrl = u);
-        var emptyConfig = new ConfigurationBuilder().Build();
-
-        var sut = new OllamaEmbeddingService(new HttpClient(handler), emptyConfig, NullLogger<OllamaEmbeddingService>.Instance);
-        await sut.GetEmbeddingAsync("test");
-
-        Assert.StartsWith("http://localhost:11434", capturedUrl);
-    }
-
-    // ── Guard clauses ────────────────────────────────────────────────────────
 
     [Theory]
     [InlineData(null)]
@@ -80,60 +45,40 @@ public class OllamaEmbeddingServiceTests
     [InlineData("   ")]
     public async Task GetEmbeddingAsync_ReturnsFailure_WhenTextIsNullOrWhitespace(string? text)
     {
-        var sut = new OllamaEmbeddingService(BuildClient(OkJson("{\"embedding\":[]}")), BuildConfig(), NullLogger<OllamaEmbeddingService>.Instance);
+        var called = false;
+        var sut = BuildSut(new FakeGenerator(_ => { called = true; return Task.FromResult(MakeEmbeddings([])); }));
 
         var result = await sut.GetEmbeddingAsync(text!);
 
         var failure = Assert.IsType<EmbeddingFailure>(result.Value);
         Assert.NotEmpty(failure.Reason);
+        Assert.False(called, "The generator must not be invoked for null/empty/whitespace input.");
     }
 
-    // ── Error handling ───────────────────────────────────────────────────────
-
     [Fact]
-    public async Task GetEmbeddingAsync_ReturnsFailure_OnServerError()
+    public async Task GetEmbeddingAsync_ReturnsFailure_WhenGeneratorThrows()
     {
-        var response = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
-        var sut = new OllamaEmbeddingService(BuildClient(response), BuildConfig(), NullLogger<OllamaEmbeddingService>.Instance);
+        var sut = BuildSut(new FakeGenerator(_ => throw new HttpRequestException("Ollama is down")));
 
         var result = await sut.GetEmbeddingAsync("test");
 
         var failure = Assert.IsType<EmbeddingFailure>(result.Value);
-        Assert.Contains("503", failure.Reason);
+        Assert.Contains("Ollama is down", failure.Reason);
     }
 
-    [Fact]
-    public async Task GetEmbeddingAsync_ReturnsFailure_OnNotFound()
+    private static GeneratedEmbeddings<Embedding<float>> MakeEmbeddings(float[] vector) =>
+        [new Embedding<float>(vector)];
+
+    private sealed class FakeGenerator(Func<IEnumerable<string>, Task<GeneratedEmbeddings<Embedding<float>>>> onGenerate)
+        : IEmbeddingGenerator<string, Embedding<float>>
     {
-        var response = new HttpResponseMessage(HttpStatusCode.NotFound);
-        var sut = new OllamaEmbeddingService(BuildClient(response), BuildConfig(), NullLogger<OllamaEmbeddingService>.Instance);
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default) => onGenerate(values);
 
-        var result = await sut.GetEmbeddingAsync("test");
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
 
-        var failure = Assert.IsType<EmbeddingFailure>(result.Value);
-        Assert.Contains("404", failure.Reason);
-    }
-
-    // ── Helpers ─────────────────────────────────────────────────────────────
-
-    private static HttpResponseMessage OkJson(string json) =>
-        new(HttpStatusCode.OK)
-        {
-            Content = new StringContent(json, Encoding.UTF8, "application/json")
-        };
-
-    private sealed class FakeHandler(HttpResponseMessage response) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(response);
-    }
-
-    private sealed class CapturingHandler(HttpResponseMessage response, Action<string> capture) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            capture(request.RequestUri?.ToString() ?? "");
-            return Task.FromResult(response);
-        }
+        public void Dispose() { }
     }
 }

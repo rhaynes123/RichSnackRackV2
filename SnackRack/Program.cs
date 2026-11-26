@@ -3,6 +3,8 @@ using JasperFx.Events.Projections;
 using Marten;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using OllamaSharp;
 using SnackRack.Areas.Identity.Data;
 using SnackRack.Data;
 using SnackRack.Pages.Features.Orders;
@@ -30,7 +32,13 @@ builder.Services.AddMarten(opts =>
     .UseLightweightSessions()
     .AddProjectionWithServices<OrderReadModelProjection>(ProjectionLifecycle.Inline, ServiceLifetime.Scoped);
 
-builder.Services.AddHttpClient<IEmbeddingService, OllamaEmbeddingService>();
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var baseUrl = config["Ollama:BaseUrl"] ?? "http://localhost:11434";
+    return new OllamaApiClient(new Uri(baseUrl), "nomic-embed-text");
+});
+builder.Services.AddScoped<IEmbeddingService, OllamaEmbeddingService>();
 
 builder.Services.AddScoped<SnackRack.Pages.Features.Products.ProductSearchQuery>();
 builder.Services.AddScoped<SnackRack.Pages.Features.Orders.AddItemToOrderCommand>();
