@@ -19,6 +19,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`README.md`** — bumped Framework / ORM / SDK version references from 10 → 11.
 - **`AGENTS.md`** — added a **Smoke test (Playwright MCP)** section listing the browser-driven golden path (Postgres prereq → home → Create Order → Add Product → History → log check → teardown) so AI assistants can execute "smoke test it" without re-asking for details.
 
+### Tests
+- **`ProductSearchQueryTests`** — new integration test pinning the "semantic search unavailable" branch (LIKE empty + embedding service returns failure): expects empty product list, `"Semantic search is unavailable..."` error message, and a `SemanticUnavailable` SearchLog row. Characterizes current behavior before the `Result<T>` → union refactor.
+- **`BackfillEmbeddingsTests`** — four new page-model tests characterizing current behavior ahead of the IEmbeddingGenerator swap: OnGet count matches DB, OnPost happy path populates embedding, OnPost partial failure sets `WarningMessage` and leaves failed products unembedded, OnPost skips inactive products. Mock uses a hot-dim-500 vector to avoid colliding with `MenuSearchTests` in the shared Testcontainers DB.
+
 ### Added
 - **Marten event store** integrated alongside EF Core (shared `public` schema). Orders now start as event streams: `AddItemToOrderCommand` appends `OrderCreated` + `ItemAddedToOrder` events, and `OrderReadModelProjection` (inline, scoped) keeps the existing EF `orders` / `order_items` tables in sync as a read model. Registered via `AddProjectionWithServices<T>(Inline, Scoped)`. `Submit`, `Cancel`, and `ExpireStale` still write to EF directly for slice 1 (flagged in code with `ponytail:` comments).
 - **`OrderAggregate`, `OrderReadModelProjection`, `Events/OrderEvents.cs`** — new event-sourcing types under `Pages/Features/Orders`.
