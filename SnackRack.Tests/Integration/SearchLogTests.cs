@@ -100,7 +100,7 @@ public class SearchLogTests(TestDatabaseFixture fixture)
 
         var mockEmbeddings = new Mock<IEmbeddingService>();
         mockEmbeddings.Setup(s => s.GetEmbeddingAsync(term))
-            .ReturnsAsync(Result<float[]>.Success(MakeDirectionalEmbedding(hotDimension: 10)));
+            .ReturnsAsync(new EmbeddingSuccess(MakeDirectionalEmbedding(hotDimension: 10)));
 
         await BuildMenuPage(term, mockEmbeddings.Object).OnGet();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -135,7 +135,7 @@ public class SearchLogTests(TestDatabaseFixture fixture)
 
         var mockEmbeddings = new Mock<IEmbeddingService>();
         mockEmbeddings.Setup(s => s.GetEmbeddingAsync(term))
-            .ReturnsAsync(Result<float[]>.Success(MakeDirectionalEmbedding(hotDimension: 11)));
+            .ReturnsAsync(new EmbeddingSuccess(MakeDirectionalEmbedding(hotDimension: 11)));
 
         await BuildMenuPage(term, mockEmbeddings.Object).OnGet();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -168,7 +168,7 @@ public class SearchLogTests(TestDatabaseFixture fixture)
 
         var mockEmbeddings = new Mock<IEmbeddingService>();
         mockEmbeddings.Setup(s => s.GetEmbeddingAsync(term))
-            .ReturnsAsync(Result<float[]>.Success(MakeDirectionalEmbedding(hotDimension: 12)));
+            .ReturnsAsync(new EmbeddingSuccess(MakeDirectionalEmbedding(hotDimension: 12)));
 
         await BuildMenuPage(term, mockEmbeddings.Object).OnGet();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -190,7 +190,7 @@ public class SearchLogTests(TestDatabaseFixture fixture)
 
         var mockEmbeddings = new Mock<IEmbeddingService>();
         mockEmbeddings.Setup(s => s.GetEmbeddingAsync(term))
-            .ReturnsAsync(Result<float[]>.Failure("Ollama is down"));
+            .ReturnsAsync(new EmbeddingFailure("Ollama is down"));
 
         await BuildMenuPage(term, mockEmbeddings.Object).OnGet();
         _fixture.DbContext.ChangeTracker.Clear();

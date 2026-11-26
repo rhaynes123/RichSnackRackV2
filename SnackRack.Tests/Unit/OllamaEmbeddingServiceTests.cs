@@ -28,8 +28,8 @@ public class OllamaEmbeddingServiceTests
         var sut = new OllamaEmbeddingService(BuildClient(response), BuildConfig(), NullLogger<OllamaEmbeddingService>.Instance);
         var result = await sut.GetEmbeddingAsync("salty snacks");
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(expected, result.Value);
+        var success = Assert.IsType<EmbeddingSuccess>(result.Value);
+        Assert.Equal(expected, success.Vector);
     }
 
     [Fact]
@@ -41,8 +41,8 @@ public class OllamaEmbeddingServiceTests
         var sut = new OllamaEmbeddingService(BuildClient(OkJson(json)), BuildConfig(), NullLogger<OllamaEmbeddingService>.Instance);
         var result = await sut.GetEmbeddingAsync("test");
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(768, result.Value!.Length);
+        var success = Assert.IsType<EmbeddingSuccess>(result.Value);
+        Assert.Equal(768, success.Vector.Length);
     }
 
     // ── URL routing ─────────────────────────────────────────────────────────
@@ -84,8 +84,8 @@ public class OllamaEmbeddingServiceTests
 
         var result = await sut.GetEmbeddingAsync(text!);
 
-        Assert.False(result.IsSuccess);
-        Assert.NotNull(result.Error);
+        var failure = Assert.IsType<EmbeddingFailure>(result.Value);
+        Assert.NotEmpty(failure.Reason);
     }
 
     // ── Error handling ───────────────────────────────────────────────────────
@@ -98,8 +98,8 @@ public class OllamaEmbeddingServiceTests
 
         var result = await sut.GetEmbeddingAsync("test");
 
-        Assert.False(result.IsSuccess);
-        Assert.Contains("503", result.Error);
+        var failure = Assert.IsType<EmbeddingFailure>(result.Value);
+        Assert.Contains("503", failure.Reason);
     }
 
     [Fact]
@@ -110,8 +110,8 @@ public class OllamaEmbeddingServiceTests
 
         var result = await sut.GetEmbeddingAsync("test");
 
-        Assert.False(result.IsSuccess);
-        Assert.Contains("404", result.Error);
+        var failure = Assert.IsType<EmbeddingFailure>(result.Value);
+        Assert.Contains("404", failure.Reason);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

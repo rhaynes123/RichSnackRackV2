@@ -108,7 +108,7 @@ public class MenuSearchTests(TestDatabaseFixture fixture)
         var mockEmbeddings = new Mock<IEmbeddingService>();
         mockEmbeddings
             .Setup(s => s.GetEmbeddingAsync(searchTerm))
-            .ReturnsAsync(Result<float[]>.Success(MakeDirectionalEmbedding(hotDimension: 0)));
+            .ReturnsAsync(new EmbeddingSuccess(MakeDirectionalEmbedding(hotDimension: 0)));
 
         var query = new ProductSearchQuery(_fixture.DbContext, mockEmbeddings.Object, NullLogger<ProductSearchQuery>.Instance);
 
@@ -148,7 +148,7 @@ public class MenuSearchTests(TestDatabaseFixture fixture)
         var mockEmbeddings = new Mock<IEmbeddingService>();
         mockEmbeddings
             .Setup(s => s.GetEmbeddingAsync(searchTerm))
-            .ReturnsAsync(Result<float[]>.Success(MakeDirectionalEmbedding(hotDimension: 0)));
+            .ReturnsAsync(new EmbeddingSuccess(MakeDirectionalEmbedding(hotDimension: 0)));
 
         var query = new ProductSearchQuery(_fixture.DbContext, mockEmbeddings.Object, NullLogger<ProductSearchQuery>.Instance);
 

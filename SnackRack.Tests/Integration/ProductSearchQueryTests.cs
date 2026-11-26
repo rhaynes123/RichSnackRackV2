@@ -38,7 +38,7 @@ public class ProductSearchQueryTests(TestDatabaseFixture fixture)
         var mockEmbeddings = new Mock<IEmbeddingService>();
         mockEmbeddings
             .Setup(s => s.GetEmbeddingAsync(searchTerm))
-            .ReturnsAsync(Result<float[]>.Failure("Ollama returned 503"));
+            .ReturnsAsync(new EmbeddingFailure("Ollama returned 503"));
 
         var query = new ProductSearchQuery(
             _fixture.DbContext,

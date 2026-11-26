@@ -34,7 +34,7 @@ public class BackfillEmbeddingsTests(TestDatabaseFixture fixture)
         vec[StockHotDimension] = 1.0f;
         var mock = new Mock<IEmbeddingService>();
         mock.Setup(s => s.GetEmbeddingAsync(It.IsAny<string>()))
-            .ReturnsAsync(Result<float[]>.Success(vec));
+            .ReturnsAsync(new EmbeddingSuccess(vec));
         return mock;
     }
 
@@ -124,7 +124,7 @@ public class BackfillEmbeddingsTests(TestDatabaseFixture fixture)
 
         var mock = BuildPermissiveMock();
         mock.Setup(s => s.GetEmbeddingAsync(failProduct.Description))
-            .ReturnsAsync(Result<float[]>.Failure("Ollama returned 503"));
+            .ReturnsAsync(new EmbeddingFailure("Ollama returned 503"));
 
         var page = BuildPage(new BackfillEmbeddings(
             _fixture.DbContext,

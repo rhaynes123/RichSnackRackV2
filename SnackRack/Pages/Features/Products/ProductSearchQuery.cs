@@ -40,16 +40,17 @@ public class ProductSearchQuery(ApplicationDbContext db, IEmbeddingService embed
 
         var embeddingResult = await embeddings.GetEmbeddingAsync(term);
 
-        if (!embeddingResult.IsSuccess)
+        if (embeddingResult is not EmbeddingSuccess success)
         {
-            logger.LogWarning("Semantic search unavailable for term '{SearchTerm}': {Error}", term, embeddingResult.Error);
+            var failure = (EmbeddingFailure)embeddingResult.Value!;
+            logger.LogWarning("Semantic search unavailable for term '{SearchTerm}': {Reason}", term, failure.Reason);
             await WriteSearchLog(term, SearchType.SemanticUnavailable, 0, 0, [], userId);
             return new ProductSearchResult([], "Semantic search is unavailable. Showing no results for your query.");
         }
 
-        logger.LogInformation("Embedding generated ({Dimensions} dimensions), querying database.", embeddingResult.Value!.Length);
+        logger.LogInformation("Embedding generated ({Dimensions} dimensions), querying database.", success.Vector.Length);
 
-        var queryVector = new Vector(embeddingResult.Value!);
+        var queryVector = new Vector(success.Vector);
         const double similarityThreshold = 0.3;
 
         var results = await db.Products

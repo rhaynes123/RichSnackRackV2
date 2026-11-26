@@ -41,14 +41,15 @@ public class BackfillEmbeddings : PageModel
         foreach (var product in products)
         {
             var result = await _embeddings.GetEmbeddingAsync(product.Description);
-            if (!result.IsSuccess)
+            if (result is not EmbeddingSuccess success)
             {
-                _logger.LogWarning("Failed to generate embedding for product '{ProductId}': {Error}", product.Id, result.Error);
+                var failure = (EmbeddingFailure)result.Value!;
+                _logger.LogWarning("Failed to generate embedding for product '{ProductId}': {Reason}", product.Id, failure.Reason);
                 FailedCount++;
                 continue;
             }
 
-            product.DescriptionEmbedding = new Vector(result.Value!);
+            product.DescriptionEmbedding = new Vector(success.Vector);
             ProcessedCount++;
         }
 

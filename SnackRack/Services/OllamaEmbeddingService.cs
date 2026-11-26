@@ -17,10 +17,10 @@ public class OllamaEmbeddingService : IEmbeddingService
         _logger = logger;
     }
 
-    public async Task<Result<float[]>> GetEmbeddingAsync(string text)
+    public async Task<EmbeddingResult> GetEmbeddingAsync(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
-            return Result<float[]>.Failure("Cannot generate an embedding for null or empty text.");
+            return new EmbeddingFailure("Cannot generate an embedding for null or empty text.");
 
         var baseUrl = _config["Ollama:BaseUrl"] ?? "http://localhost:11434";
 
@@ -33,27 +33,27 @@ public class OllamaEmbeddingService : IEmbeddingService
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Ollama returned {StatusCode} for text '{Text}'.", (int)response.StatusCode, text);
-                return Result<float[]>.Failure($"Ollama returned {(int)response.StatusCode}");
+                return new EmbeddingFailure($"Ollama returned {(int)response.StatusCode}");
             }
 
             var result = await response.Content.ReadFromJsonAsync<OllamaEmbeddingResponse>();
             if (result is null)
             {
                 _logger.LogWarning("Ollama returned a null response body for text '{Text}'.", text);
-                return Result<float[]>.Failure("Ollama returned an empty response.");
+                return new EmbeddingFailure("Ollama returned an empty response.");
             }
 
-            return Result<float[]>.Success(result.Embedding);
+            return new EmbeddingSuccess(result.Embedding);
         }
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "HTTP request to Ollama failed for text '{Text}'.", text);
-            return Result<float[]>.Failure($"Ollama request failed: {ex.Message}");
+            return new EmbeddingFailure($"Ollama request failed: {ex.Message}");
         }
         catch (JsonException ex)
         {
             _logger.LogWarning(ex, "Failed to deserialize Ollama response for text '{Text}'.", text);
-            return Result<float[]>.Failure($"Failed to parse Ollama response: {ex.Message}");
+            return new EmbeddingFailure($"Failed to parse Ollama response: {ex.Message}");
         }
     }
 
