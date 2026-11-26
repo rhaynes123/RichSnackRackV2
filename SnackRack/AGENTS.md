@@ -113,6 +113,23 @@ Every test method should carry a structured summary comment:
 
 **Always update `CHANGELOG.md` when making code changes.** Add an entry under `## [Unreleased]` describing what was added, changed, or fixed. Follow the existing format — group by `### Added`, `### Changed`, `### Fixed`, and `### Tests` as appropriate.
 
+## Smoke test (Playwright MCP)
+
+When asked to "smoke test it" or "run it and check," execute this golden path end-to-end without prompting for details. All URLs are relative to `http://localhost:5127`.
+
+1. **Prereqs** — bring up Postgres: `docker compose up -d postgres` (from `SnackRack/`). Wait with `until docker exec snackrack-postgres-1 pg_isready -U postgres; do sleep 1; done`. Ollama is **not** required for the core smoke path — only the Menu/semantic-search and Reviews-create flows call it.
+2. **Launch** — `dotnet run --project SnackRack/SnackRack.csproj --no-launch-profile --urls="http://localhost:5127"` in the background; wait for the port to accept connections.
+3. **Checks** — in order:
+   - `GET /` — home renders, title "Home page - SnackRack", existing orders table visible.
+   - `GET /Features/Orders/Create` — a pending order is auto-created; product `<select>` lists seeded products.
+   - Pick a product, click **Add** — new row appears in the items table. This exercises the full Marten path (`AddItemToOrderCommand` → event append → inline `OrderReadModelProjection` → EF read-back).
+   - `GET /Features/Orders/History` — renders without error (exercises `OrderHistoryQuery`'s `LeftJoin`). Empty list is fine for a guest session.
+   - `GET /Features/Products/Menu` — product grid renders. (Semantic-search textbox needs Ollama; skip unless Ollama is up.)
+4. **Log check** — grep the `dotnet run` output for `error|exception|fail`; report any hits.
+5. **Teardown** — `TaskStop` the dotnet process, `docker compose stop postgres`, close the browser.
+
+Anything outside the golden path (Identity, Admin, Reviews-create, semantic search) is in-scope only if the diff touches it.
+
 ## Control flow style
 
 Prefer early returns over `if/else` branches. When a condition can exit or short-circuit, invert it and return immediately so the happy path continues at the outer indentation level. Do not add an `else` block after a `return`, `throw`, or `continue`.

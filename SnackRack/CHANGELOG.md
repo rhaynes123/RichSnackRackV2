@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Upgraded to .NET 11 / C# 15.** All four projects (`SnackRack`, `SnackRack.Tests`, `SnackRack.Tests.UI`, `SnackRack.Benchmarks`) bumped from `net10.0` to `net11.0`. Microsoft runtime/EF Core / ASP.NET Identity / Npgsql.EntityFrameworkCore packages bumped from `10.0.x` to `11.0.0`. `Microsoft.VisualStudio.Web.CodeGeneration.Design` pinned to `11.0.0-preview.1.26230.3` (no stable 11 release yet; design-time only). Dockerfile base images bumped to `mcr.microsoft.com/dotnet/aspnet:11.0` and `/sdk:11.0`. C# 15 is picked up automatically from the SDK — no explicit `LangVersion` needed.
+- **`RegisterModel`** — swapped `ExecuteSqlInterpolatedAsync` for `ExecuteSqlAsync` (the former is obsolete in EF Core 11). Interpolated-string signature is identical; parameterization is preserved.
+
+### Fixed
+- **`OrderCommandBenchmarks`** — reconnected to the new `AddItemToOrderCommand(ApplicationDbContext, ILogger, IDocumentSession)` signature introduced with the Marten event-store work. Benchmark now spins up its own `IDocumentStore` against the Testcontainers Postgres, applies Marten schema, and hands a `LightweightSession` to `AddItemToOrderCommand` per iteration (disposed alongside the EF context in `IterationCleanup`).
+
+### Docs
+- **`README.md`** — bumped Framework / ORM / SDK version references from 10 → 11.
+- **`AGENTS.md`** — added a **Smoke test (Playwright MCP)** section listing the browser-driven golden path (Postgres prereq → home → Create Order → Add Product → History → log check → teardown) so AI assistants can execute "smoke test it" without re-asking for details.
+
 ### Added
 - **Marten event store** integrated alongside EF Core (shared `public` schema). Orders now start as event streams: `AddItemToOrderCommand` appends `OrderCreated` + `ItemAddedToOrder` events, and `OrderReadModelProjection` (inline, scoped) keeps the existing EF `orders` / `order_items` tables in sync as a read model. Registered via `AddProjectionWithServices<T>(Inline, Scoped)`. `Submit`, `Cancel`, and `ExpireStale` still write to EF directly for slice 1 (flagged in code with `ponytail:` comments).
 - **`OrderAggregate`, `OrderReadModelProjection`, `Events/OrderEvents.cs`** — new event-sourcing types under `Pages/Features/Orders`.

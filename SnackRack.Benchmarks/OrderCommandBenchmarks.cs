@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using BenchmarkDotNet.Attributes;
+using JasperFx;
+using Marten;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -23,9 +25,11 @@ public class OrderCommandBenchmarks
 
     private UserManager<ApplicationUser> _userManager = null!;
     private ClaimsPrincipal _principal = null!;
+    private IDocumentStore _documentStore = null!;
 
     // Per-iteration state
     private ApplicationDbContext _db = null!;
+    private IDocumentSession _session = null!;
     private Guid _orderId;
     private AddItemToOrderCommand _addItem = null!;
     private SubmitOrderCommand _submit = null!;
@@ -42,6 +46,13 @@ public class OrderCommandBenchmarks
 
         using var db = CreateDb();
         await db.Database.MigrateAsync();
+
+        _documentStore = DocumentStore.For(opts =>
+        {
+            opts.Connection(_connectionString);
+            opts.AutoCreateSchemaObjects = AutoCreate.All;
+        });
+        await _documentStore.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
 
         var product = new Product
         {
@@ -87,13 +98,18 @@ public class OrderCommandBenchmarks
         _db.SaveChangesAsync().GetAwaiter().GetResult();
         _db.ChangeTracker.Clear();
 
-        _addItem = new AddItemToOrderCommand(_db, NullLogger<AddItemToOrderCommand>.Instance);
+        _session = _documentStore.LightweightSession();
+        _addItem = new AddItemToOrderCommand(_db, NullLogger<AddItemToOrderCommand>.Instance, _session);
         _submit = new SubmitOrderCommand(_db, _userManager, NullLogger<SubmitOrderCommand>.Instance);
         _cancel = new CancelOrderCommand(_db, NullLogger<CancelOrderCommand>.Instance);
     }
 
     [IterationCleanup]
-    public void IterationCleanup() => _db.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    public void IterationCleanup()
+    {
+        _session.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _db.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
 
     [Benchmark]
     public Task AddItem() => _addItem.ExecuteAsync(_orderId, _productId, null);
@@ -105,7 +121,11 @@ public class OrderCommandBenchmarks
     public Task CancelOrder() => _cancel.ExecuteAsync(_orderId);
 
     [GlobalCleanup]
-    public async Task GlobalCleanup() => await _postgres.DisposeAsync();
+    public async Task GlobalCleanup()
+    {
+        _documentStore.Dispose();
+        await _postgres.DisposeAsync();
+    }
 
     private ApplicationDbContext CreateDb()
     {

@@ -17,16 +17,16 @@ A learning project exploring ASP.NET Core Razor Pages with PostgreSQL, Entity Fr
 
 | Layer | Technology |
 |-------|-----------|
-| Framework | ASP.NET Core 10 Razor Pages |
+| Framework | ASP.NET Core 11 Razor Pages |
 | Database | PostgreSQL 16 + pgvector |
-| ORM | Entity Framework Core 10 (Npgsql) |
+| ORM | Entity Framework Core 11 (Npgsql) |
 | Auth | ASP.NET Core Identity |
 | Embeddings | Ollama `nomic-embed-text` (768 dims) |
 | Containers | Docker / docker compose |
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - PostgreSQL 16 with pgvector — or use `docker compose up`
 - [Ollama](https://ollama.ai) with the `nomic-embed-text` model pulled
 

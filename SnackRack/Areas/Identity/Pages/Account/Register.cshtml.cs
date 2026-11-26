@@ -132,12 +132,12 @@ namespace SnackRack.Areas.Identity.Pages.Account
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User created a new account with password.");
-                    await _db.Database.ExecuteSqlInterpolatedAsync($"""
-                                                                    UPDATE "customers" cu SET
-                                                                    	"UserId" = {user.Id}
-                                                                    	WHERE "Email"={user.Email} 
-                                                                    	AND "PhoneNumber"={user.PhoneNumber};
-                                                                    """);
+                    await _db.Database.ExecuteSqlAsync($"""
+                                                        UPDATE "customers" cu SET
+                                                        	"UserId" = {user.Id}
+                                                        	WHERE "Email"={user.Email}
+                                                        	AND "PhoneNumber"={user.PhoneNumber};
+                                                        """);
 
                     var userId = await _userManager.GetUserIdAsync(user);
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
