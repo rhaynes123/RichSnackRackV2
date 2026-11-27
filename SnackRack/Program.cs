@@ -92,6 +92,16 @@ builder.Services
     .AddType<SnackRack.GraphQL.ReviewCreated>()
     .AddType<SnackRack.GraphQL.ReviewProductNotFound>()
     .AddType<SnackRack.GraphQL.ReviewSaveFailed>()
+    .AddErrorFilter(error =>
+    {
+        // ponytail: HC already logs unhandled resolver exceptions; this just scrubs connection-string fragments from the client-visible message.
+        var scrubbed = System.Text.RegularExpressions.Regex.Replace(
+            error.Message,
+            "(Password|Host|Server|Username|User Id)=([^;\\s]+)",
+            "$1=***",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return scrubbed == error.Message ? error : error.WithMessage(scrubbed);
+    })
     .AddProjections()
     .AddFiltering()
     .AddSorting();

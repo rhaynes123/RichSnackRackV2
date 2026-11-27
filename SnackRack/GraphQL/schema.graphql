@@ -1,0 +1,523 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type Query {
+  hello: String!
+  products(
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the last _n_ elements from the list."
+    last: Int
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    where: ProductFilterInput @cost(weight: "10")
+    order: [ProductSortInput!] @cost(weight: "10")
+  ): ProductsConnection
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 10
+      sizedFields: ["edges", "nodes"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+  productById(id: UUID!): Product @cost(weight: "10")
+  reviewsForProduct(
+    productId: UUID!
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the last _n_ elements from the list."
+    last: Int
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+  ): ReviewsForProductConnection
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 10
+      sizedFields: ["edges", "nodes"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+  me: MeResult!
+  order(id: UUID!): Order @cost(weight: "10")
+  myOrderHistory: [OrderHistoryRow!]! @cost(weight: "10")
+  searchProducts(term: String!): SemanticSearchPayload! @cost(weight: "10")
+}
+
+type Mutation {
+  addItemToOrder(input: AddItemToOrderInput!): AddItemToOrderPayload!
+    @cost(weight: "10")
+  submitOrder(input: SubmitOrderInput!): SubmitOrderPayload! @cost(weight: "10")
+  cancelOrder(input: CancelOrderInput!): CancelOrderPayload! @cost(weight: "10")
+  createReview(input: CreateReviewInput!): CreateReviewPayload!
+    @cost(weight: "10")
+}
+
+type AddItemToOrderPayload {
+  orderId: UUID!
+  items: [OrderItem!]!
+}
+
+type Customer {
+  id: UUID!
+  name: String!
+  email: String
+  phoneNumber: String
+}
+
+type InvalidOrderStatus {
+  message: String!
+}
+
+type MeResult {
+  userId: String!
+  displayName: String!
+}
+
+type NeedsCustomerInfo {
+  orderId: UUID!
+}
+
+type Order {
+  id: UUID!
+  orderItems: [OrderItem!]!
+  customer: Customer!
+  status: OrderStatus!
+  createdAt: DateTime!
+}
+
+type OrderCancelFailed {
+  reason: String!
+}
+
+type OrderCancelled {
+  orderId: UUID!
+}
+
+type OrderHistoryRow {
+  orderId: UUID!
+  orderCreatedAt: DateTime!
+  orderStatus: OrderStatus!
+  productId: UUID!
+  productName: String!
+  price: Decimal!
+  quantity: Int!
+  reviewId: UUID
+  reviewTitle: String
+  reviewComment: String
+}
+
+type OrderItem {
+  productId: UUID!
+  productName: String!
+  price: Decimal!
+  quantity: Int!
+}
+
+type OrderNotFound {
+  message: String!
+}
+
+type OrderSubmitFailed {
+  reason: String!
+}
+
+type OrderSubmitted {
+  orderId: UUID!
+}
+
+"Information about pagination in a connection."
+type PageInfo {
+  "Indicates whether more edges exist following the set defined by the clients arguments."
+  hasNextPage: Boolean!
+  "Indicates whether more edges exist prior the set defined by the clients arguments."
+  hasPreviousPage: Boolean!
+  "When paginating backwards, the cursor to continue."
+  startCursor: String
+  "When paginating forwards, the cursor to continue."
+  endCursor: String
+}
+
+type Product {
+  id: UUID!
+  name: String!
+  description: String!
+  price: Decimal!
+  imageUrl: String
+  isActive: Boolean
+  reviews: [Review!]!
+}
+
+"A connection to a list of items."
+type ProductsConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [ProductsEdge!]
+  "A flattened list of the nodes."
+  nodes: [Product!]
+}
+
+"An edge in a connection."
+type ProductsEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Product!
+}
+
+type ProductsFound {
+  products: [Product!]!
+}
+
+type Review {
+  authorDisplayName: String @cost(weight: "10")
+  id: UUID!
+  product: Product!
+  title: String!
+  comment: String!
+}
+
+type ReviewCreated {
+  reviewId: UUID!
+}
+
+type ReviewProductNotFound {
+  message: String!
+}
+
+type ReviewSaveFailed {
+  reason: String!
+}
+
+"A connection to a list of items."
+type ReviewsForProductConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [ReviewsForProductEdge!]
+  "A flattened list of the nodes."
+  nodes: [Review!]
+}
+
+"An edge in a connection."
+type ReviewsForProductEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Review!
+}
+
+type SemanticUnavailable {
+  reason: String!
+}
+
+union CancelOrderPayload =
+  | OrderCancelled
+  | OrderNotFound
+  | InvalidOrderStatus
+  | OrderCancelFailed
+
+union CreateReviewPayload =
+  | ReviewCreated
+  | ReviewProductNotFound
+  | ReviewSaveFailed
+
+union SemanticSearchPayload = ProductsFound | SemanticUnavailable
+
+union SubmitOrderPayload =
+  | OrderSubmitted
+  | NeedsCustomerInfo
+  | OrderNotFound
+  | InvalidOrderStatus
+  | OrderSubmitFailed
+
+input AddItemToOrderInput {
+  orderId: UUID
+  productId: UUID!
+}
+
+input ApplicationUserFilterInput {
+  and: [ApplicationUserFilterInput!]
+  or: [ApplicationUserFilterInput!]
+  reviews: ListFilterInputTypeOfReviewFilterInput
+  id: StringOperationFilterInput
+  userName: StringOperationFilterInput
+  normalizedUserName: StringOperationFilterInput
+  email: StringOperationFilterInput
+  normalizedEmail: StringOperationFilterInput
+  emailConfirmed: BooleanOperationFilterInput
+  passwordHash: StringOperationFilterInput
+  securityStamp: StringOperationFilterInput
+  concurrencyStamp: StringOperationFilterInput
+  phoneNumber: StringOperationFilterInput
+  phoneNumberConfirmed: BooleanOperationFilterInput
+  twoFactorEnabled: BooleanOperationFilterInput
+  lockoutEnd: DateTimeOperationFilterInput
+  lockoutEnabled: BooleanOperationFilterInput
+  accessFailedCount: IntOperationFilterInput
+}
+
+input BooleanOperationFilterInput {
+  eq: Boolean @cost(weight: "10")
+  neq: Boolean @cost(weight: "10")
+}
+
+input CancelOrderInput {
+  orderId: UUID!
+}
+
+input CreateReviewInput {
+  productId: UUID!
+  title: String!
+  comment: String!
+}
+
+input CustomerFilterInput {
+  and: [CustomerFilterInput!]
+  or: [CustomerFilterInput!]
+  id: UuidOperationFilterInput
+  name: StringOperationFilterInput
+  email: StringOperationFilterInput
+  phoneNumber: StringOperationFilterInput
+}
+
+input DateTimeOperationFilterInput {
+  eq: DateTime @cost(weight: "10")
+  neq: DateTime @cost(weight: "10")
+  in: [DateTime] @cost(weight: "10")
+  nin: [DateTime] @cost(weight: "10")
+  gt: DateTime @cost(weight: "10")
+  ngt: DateTime @cost(weight: "10")
+  gte: DateTime @cost(weight: "10")
+  ngte: DateTime @cost(weight: "10")
+  lt: DateTime @cost(weight: "10")
+  nlt: DateTime @cost(weight: "10")
+  lte: DateTime @cost(weight: "10")
+  nlte: DateTime @cost(weight: "10")
+}
+
+input DecimalOperationFilterInput {
+  eq: Decimal @cost(weight: "10")
+  neq: Decimal @cost(weight: "10")
+  in: [Decimal] @cost(weight: "10")
+  nin: [Decimal] @cost(weight: "10")
+  gt: Decimal @cost(weight: "10")
+  ngt: Decimal @cost(weight: "10")
+  gte: Decimal @cost(weight: "10")
+  ngte: Decimal @cost(weight: "10")
+  lt: Decimal @cost(weight: "10")
+  nlt: Decimal @cost(weight: "10")
+  lte: Decimal @cost(weight: "10")
+  nlte: Decimal @cost(weight: "10")
+}
+
+input IntOperationFilterInput {
+  eq: Int @cost(weight: "10")
+  neq: Int @cost(weight: "10")
+  in: [Int] @cost(weight: "10")
+  nin: [Int] @cost(weight: "10")
+  gt: Int @cost(weight: "10")
+  ngt: Int @cost(weight: "10")
+  gte: Int @cost(weight: "10")
+  ngte: Int @cost(weight: "10")
+  lt: Int @cost(weight: "10")
+  nlt: Int @cost(weight: "10")
+  lte: Int @cost(weight: "10")
+  nlte: Int @cost(weight: "10")
+}
+
+input ListFilterInputTypeOfOrderFilterInput {
+  all: OrderFilterInput @cost(weight: "10")
+  none: OrderFilterInput @cost(weight: "10")
+  some: OrderFilterInput @cost(weight: "10")
+  any: Boolean @cost(weight: "10")
+}
+
+input ListFilterInputTypeOfOrderItemFilterInput {
+  all: OrderItemFilterInput @cost(weight: "10")
+  none: OrderItemFilterInput @cost(weight: "10")
+  some: OrderItemFilterInput @cost(weight: "10")
+  any: Boolean @cost(weight: "10")
+}
+
+input ListFilterInputTypeOfReviewFilterInput {
+  all: ReviewFilterInput @cost(weight: "10")
+  none: ReviewFilterInput @cost(weight: "10")
+  some: ReviewFilterInput @cost(weight: "10")
+  any: Boolean @cost(weight: "10")
+}
+
+input OrderFilterInput {
+  and: [OrderFilterInput!]
+  or: [OrderFilterInput!]
+  id: UuidOperationFilterInput
+  orderItems: ListFilterInputTypeOfOrderItemFilterInput
+  customer: CustomerFilterInput
+  status: OrderStatusOperationFilterInput
+  createdAt: DateTimeOperationFilterInput
+}
+
+input OrderItemFilterInput {
+  and: [OrderItemFilterInput!]
+  or: [OrderItemFilterInput!]
+  productId: UuidOperationFilterInput
+  productName: StringOperationFilterInput
+  price: DecimalOperationFilterInput
+  quantity: IntOperationFilterInput
+}
+
+input OrderStatusOperationFilterInput {
+  eq: OrderStatus @cost(weight: "10")
+  neq: OrderStatus @cost(weight: "10")
+  in: [OrderStatus!] @cost(weight: "10")
+  nin: [OrderStatus!] @cost(weight: "10")
+}
+
+input ProductFilterInput {
+  and: [ProductFilterInput!]
+  or: [ProductFilterInput!]
+  id: UuidOperationFilterInput
+  name: StringOperationFilterInput
+  description: StringOperationFilterInput
+  price: DecimalOperationFilterInput
+  imageUrl: StringOperationFilterInput
+  isActive: BooleanOperationFilterInput
+  reviews: ListFilterInputTypeOfReviewFilterInput
+}
+
+input ProductSortInput {
+  id: SortEnumType @cost(weight: "10")
+  name: SortEnumType @cost(weight: "10")
+  description: SortEnumType @cost(weight: "10")
+  price: SortEnumType @cost(weight: "10")
+  imageUrl: SortEnumType @cost(weight: "10")
+  isActive: SortEnumType @cost(weight: "10")
+}
+
+input ReadOnlyMemoryOfSingleFilterInput {
+  and: [ReadOnlyMemoryOfSingleFilterInput!]
+  or: [ReadOnlyMemoryOfSingleFilterInput!]
+  length: IntOperationFilterInput
+  isEmpty: BooleanOperationFilterInput
+}
+
+input ReviewFilterInput {
+  and: [ReviewFilterInput!]
+  or: [ReviewFilterInput!]
+  id: UuidOperationFilterInput
+  product: ProductFilterInput
+  title: StringOperationFilterInput
+  comment: StringOperationFilterInput
+}
+
+input StringOperationFilterInput {
+  and: [StringOperationFilterInput!]
+  or: [StringOperationFilterInput!]
+  eq: String @cost(weight: "10")
+  neq: String @cost(weight: "10")
+  contains: String @cost(weight: "20")
+  ncontains: String @cost(weight: "20")
+  in: [String] @cost(weight: "10")
+  nin: [String] @cost(weight: "10")
+  startsWith: String @cost(weight: "20")
+  nstartsWith: String @cost(weight: "20")
+  endsWith: String @cost(weight: "20")
+  nendsWith: String @cost(weight: "20")
+}
+
+input SubmitOrderInput {
+  orderId: UUID!
+}
+
+input UuidOperationFilterInput {
+  eq: UUID @cost(weight: "10")
+  neq: UUID @cost(weight: "10")
+  in: [UUID] @cost(weight: "10")
+  nin: [UUID] @cost(weight: "10")
+  gt: UUID @cost(weight: "10")
+  ngt: UUID @cost(weight: "10")
+  gte: UUID @cost(weight: "10")
+  ngte: UUID @cost(weight: "10")
+  lt: UUID @cost(weight: "10")
+  nlt: UUID @cost(weight: "10")
+  lte: UUID @cost(weight: "10")
+  nlte: UUID @cost(weight: "10")
+}
+
+input VectorFilterInput {
+  and: [VectorFilterInput!]
+  or: [VectorFilterInput!]
+  memory: ReadOnlyMemoryOfSingleFilterInput
+}
+
+input VectorSortInput {
+  memory: SortEnumType @cost(weight: "10")
+}
+
+"Defines when a policy shall be executed."
+enum ApplyPolicy {
+  "Before the resolver was executed."
+  BEFORE_RESOLVER
+  "After the resolver was executed."
+  AFTER_RESOLVER
+  "The policy is applied in the validation step before the execution."
+  VALIDATION
+}
+
+enum OrderStatus {
+  PENDING
+  SUBMITTED
+  COMPLETED
+  CANCELLED
+}
+
+enum SortEnumType {
+  ASC
+  DESC
+}
+
+"The `DateTime` scalar type represents a date and time with time zone offset information."
+scalar DateTime
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/date-time.html")
+
+"The `Decimal` scalar type represents a decimal floating-point number with high precision."
+scalar Decimal
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/decimal.html")
+
+"The `UUID` scalar type represents a Universally Unique Identifier (UUID) as defined by RFC 9562."
+scalar UUID
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/uuid.html")
+
+"The purpose of the `cost` directive is to define a `weight` for GraphQL types, fields, and arguments. Static analysis can use these weights when calculating the overall cost of a query or response."
+directive @cost(
+  "The `weight` argument defines what value to add to the overall cost for every appearance, or possible appearance, of a type, field, argument, etc."
+  weight: String!
+) on
+  | SCALAR
+  | OBJECT
+  | FIELD_DEFINITION
+  | ARGUMENT_DEFINITION
+  | ENUM
+  | INPUT_FIELD_DEFINITION
+
+"The purpose of the `@listSize` directive is to either inform the static analysis about the size of returned lists (if that information is statically available), or to point the analysis to where to find that information."
+directive @listSize(
+  "The `assumedSize` argument can be used to statically define the maximum length of a list returned by a field."
+  assumedSize: Int
+  "The `slicingArguments` argument can be used to define which of the field's arguments with numeric type are slicing arguments, so that their value determines the size of the list returned by that field. It may specify a list of multiple slicing arguments."
+  slicingArguments: [String!]
+  "The `slicingArgumentDefaultValue` argument can be used to define a default value for a slicing argument, which is used if the argument is not present in a query."
+  slicingArgumentDefaultValue: Int
+  "The `sizedFields` argument can be used to define that the value of the `assumedSize` argument or of a slicing argument does not affect the size of a list returned by a field itself, but that of a list returned by one of its sub-fields."
+  sizedFields: [String!]
+  "The `requireOneSlicingArgument` argument can be used to inform the static analysis that it should expect that exactly one of the defined slicing arguments is present in a query. If that is not the case (i.e., if none or multiple slicing arguments are present), the static analysis may throw an error."
+  requireOneSlicingArgument: Boolean = true
+) on FIELD_DEFINITION
