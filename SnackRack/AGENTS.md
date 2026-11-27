@@ -125,10 +125,20 @@ When asked to "smoke test it" or "run it and check," execute this golden path en
    - Pick a product, click **Add** — new row appears in the items table. This exercises the full Marten path (`AddItemToOrderCommand` → event append → inline `OrderReadModelProjection` → EF read-back).
    - `GET /Features/Orders/History` — renders without error (exercises `OrderHistoryQuery`'s `LeftJoin`). Empty list is fine for a guest session.
    - `GET /Features/Products/Menu` — product grid renders. (Semantic-search textbox needs Ollama; skip unless Ollama is up.)
+   - `POST /graphql` with `{ products(first:3) { nodes { name } } }` — expect a `data.products.nodes[]` with 3 product names (anonymous access).
+   - `POST /graphql` with `mutation { cancelOrder(input:{orderId:"..."}) { __typename } }` — expect `AUTH_NOT_AUTHENTICATED` from anon (sanity-checks the auth wiring).
 4. **Log check** — grep the `dotnet run` output for `error|exception|fail`; report any hits.
 5. **Teardown** — `TaskStop` the dotnet process, `docker compose stop postgres`, close the browser.
 
 Anything outside the golden path (Identity, Admin, Reviews-create, semantic search) is in-scope only if the diff touches it.
+
+## GraphQL endpoint
+
+- **Endpoint**: `POST /graphql`. Nitro IDE served at `GET /graphql` for browser GETs in Development.
+- **Schema snapshot**: `SnackRack/GraphQL/schema.graphql` is the committed SDL. Regenerate after schema changes with `curl -s "http://localhost:5127/graphql?sdl" -o SnackRack/GraphQL/schema.graphql`. Any diff on this file in a PR = schema change that needs review.
+- **Auth**: HC's `[Authorize]` attribute reuses the Identity cookie. Anonymous queries (`products`, `productById`, `reviewsForProduct`, `searchProducts`) work without a cookie; `me`, `order`, `myOrderHistory`, and every mutation require a logged-in user.
+- **Union payloads**: order and review mutations return typed union payloads (`SubmitOrderPayload`, `CancelOrderPayload`, `CreateReviewPayload`) instead of stringly-typed errors. Pattern-match on `__typename` + inline fragments (`... on OrderSubmitted { orderId }`).
+- **Error filter**: a secret-scrubbing delegate in `Program.cs` strips connection-string fragments out of error messages before they reach the client. HC's default pipeline already logs unhandled exceptions.
 
 ## Control flow style
 
