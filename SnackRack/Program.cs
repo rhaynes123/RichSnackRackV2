@@ -74,10 +74,18 @@ builder.Services.AddRazorPages();
 builder.Services
     .AddGraphQLServer()
     .AddQueryType<Query>()
+    .AddMutationType<SnackRack.GraphQL.Mutation>()
     .AddAuthorization()
     .AddType<SnackRack.GraphQL.ProductType>()
     .AddType<SnackRack.GraphQL.ReviewType>()
     .AddType<SnackRack.GraphQL.CustomerType>()
+    .AddType<SnackRack.GraphQL.OrderSubmitted>()
+    .AddType<SnackRack.GraphQL.OrderCancelled>()
+    .AddType<SnackRack.GraphQL.NeedsCustomerInfo>()
+    .AddType<SnackRack.GraphQL.OrderNotFound>()
+    .AddType<SnackRack.GraphQL.InvalidOrderStatus>()
+    .AddType<SnackRack.GraphQL.OrderSubmitFailed>()
+    .AddType<SnackRack.GraphQL.OrderCancelFailed>()
     .AddProjections()
     .AddFiltering()
     .AddSorting();
