@@ -27,4 +27,12 @@ public class Query
     /// <summary>Single product by id. Returns null if not found.</summary>
     public Task<Product?> GetProductByIdAsync(Guid id, [Service] ApplicationDbContext db, CancellationToken ct) =>
         db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    /// <summary>Paged reviews for a given product. Each row carries the product nav and a safe authorDisplayName.</summary>
+    [UsePaging]
+    public IQueryable<Review> GetReviewsForProduct(Guid productId, [Service] ApplicationDbContext db) =>
+        db.Reviews
+            .Include(r => r.User)
+            .Include(r => r.Product)
+            .Where(r => r.Product.Id == productId);
 }

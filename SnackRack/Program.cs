@@ -75,6 +75,7 @@ builder.Services
     .AddGraphQLServer()
     .AddQueryType<Query>()
     .AddType<SnackRack.GraphQL.ProductType>()
+    .AddType<SnackRack.GraphQL.ReviewType>()
     .AddProjections()
     .AddFiltering()
     .AddSorting();
