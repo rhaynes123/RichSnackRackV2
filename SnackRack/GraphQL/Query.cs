@@ -1,11 +1,30 @@
+using HotChocolate;
+using HotChocolate.Data;
+using HotChocolate.Types;
+using Microsoft.EntityFrameworkCore;
+using SnackRack.Data;
+using SnackRack.Pages.Features.Products;
+
 namespace SnackRack.GraphQL;
 
 /// <summary>
-/// Root GraphQL Query type. Resolvers are added as methods here or via
-/// [QueryType] extension classes. Keep this class thin — it should only
-/// delegate to existing commands/queries under SnackRack.Pages.Features.*.
+/// Root GraphQL Query type. Resolvers stay thin — they delegate to
+/// existing commands/queries under SnackRack.Pages.Features.* and
+/// SnackRack.Services.*.
 /// </summary>
 public class Query
 {
     public string Hello() => "Hello from SnackRack GraphQL.";
+
+    /// <summary>Paged, filterable, sortable list of active products.</summary>
+    [UsePaging]
+    [UseProjection]
+    [UseFiltering]
+    [UseSorting]
+    public IQueryable<Product> GetProducts([Service] ApplicationDbContext db) =>
+        db.Products.Where(p => p.IsActive == true);
+
+    /// <summary>Single product by id. Returns null if not found.</summary>
+    public Task<Product?> GetProductByIdAsync(Guid id, [Service] ApplicationDbContext db, CancellationToken ct) =>
+        db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
 }
