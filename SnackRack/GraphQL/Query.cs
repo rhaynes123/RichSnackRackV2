@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using HotChocolate;
+using HotChocolate.Authorization;
 using HotChocolate.Data;
 using HotChocolate.Types;
 using Microsoft.EntityFrameworkCore;
@@ -35,4 +37,13 @@ public class Query
             .Include(r => r.User)
             .Include(r => r.Product)
             .Where(r => r.Product.Id == productId);
+
+    /// <summary>Returns the current user's id and display name. Smoke-tests GraphQL authorization + ClaimsPrincipal injection.</summary>
+    [Authorize]
+    public MeResult Me(ClaimsPrincipal user) =>
+        new(
+            user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
+            user.Identity?.Name ?? "unknown");
 }
+
+public record MeResult(string UserId, string DisplayName);

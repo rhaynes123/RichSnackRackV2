@@ -74,6 +74,7 @@ builder.Services.AddRazorPages();
 builder.Services
     .AddGraphQLServer()
     .AddQueryType<Query>()
+    .AddAuthorization()
     .AddType<SnackRack.GraphQL.ProductType>()
     .AddType<SnackRack.GraphQL.ReviewType>()
     .AddProjections()
