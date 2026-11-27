@@ -29,6 +29,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`EmbeddingServiceBenchmarks`** and **`ProductSearchBenchmarks`** — updated for the union + `IEmbeddingGenerator` refactor. `EmbeddingServiceBenchmarks` now constructs `OllamaEmbeddingService` with a tiny in-file `FakeGenerator` (mirroring the test double) and returns `Task<EmbeddingResult>`. `ProductSearchBenchmarks` swaps the mocked `Result<float[]>.Success(...)` for an `EmbeddingSuccess` instance. Project builds clean.
 
 ### Added
+- **GraphQL base plumbing** — installed `HotChocolate.AspNetCore` and `HotChocolate.Data.EntityFramework` (both 16.7.7). `Program.cs` registers `AddGraphQLServer().AddQueryType<Query>()` and maps `/graphql`. Added `SnackRack.GraphQL.Query` with a trivial `hello` resolver. Nitro IDE served at `/graphql` for browser GETs. First of 10 incremental steps toward a GraphQL read + mutation surface over the existing commands/queries.
+
+### Added
 - **Marten event store** integrated alongside EF Core (shared `public` schema). Orders now start as event streams: `AddItemToOrderCommand` appends `OrderCreated` + `ItemAddedToOrder` events, and `OrderReadModelProjection` (inline, scoped) keeps the existing EF `orders` / `order_items` tables in sync as a read model. Registered via `AddProjectionWithServices<T>(Inline, Scoped)`. `Submit`, `Cancel`, and `ExpireStale` still write to EF directly for slice 1 (flagged in code with `ponytail:` comments).
 - **`OrderAggregate`, `OrderReadModelProjection`, `Events/OrderEvents.cs`** — new event-sourcing types under `Pages/Features/Orders`.
 

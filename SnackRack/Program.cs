@@ -7,6 +7,7 @@ using Microsoft.Extensions.AI;
 using OllamaSharp;
 using SnackRack.Areas.Identity.Data;
 using SnackRack.Data;
+using SnackRack.GraphQL;
 using SnackRack.Pages.Features.Orders;
 using SnackRack.Services;
 
@@ -70,6 +71,10 @@ builder.Services
 
 builder.Services.AddRazorPages();
 
+builder.Services
+    .AddGraphQLServer()
+    .AddQueryType<Query>();
+
 var app = builder.Build();
 
 if (!app.Environment.IsEnvironment("Testing"))
@@ -104,6 +109,8 @@ app.UseAuthentication();
 app.MapStaticAssets();
 app.MapRazorPages()
     .WithStaticAssets();
+
+app.MapGraphQL();
 
 app.Run();
 
