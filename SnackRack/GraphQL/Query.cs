@@ -5,6 +5,7 @@ using HotChocolate.Data;
 using HotChocolate.Types;
 using Microsoft.EntityFrameworkCore;
 using SnackRack.Data;
+using SnackRack.Pages.Features.Orders;
 using SnackRack.Pages.Features.Products;
 
 namespace SnackRack.GraphQL;
@@ -44,6 +45,32 @@ public class Query
         new(
             user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
             user.Identity?.Name ?? "unknown");
+
+    /// <summary>Single order by id, scoped to the current user. Returns null if not found or not theirs.</summary>
+    [Authorize]
+    public Task<Order?> GetOrderAsync(
+        Guid id,
+        ClaimsPrincipal user,
+        [Service] ApplicationDbContext db,
+        CancellationToken ct)
+    {
+        var uid = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        return db.Orders
+            .Include(o => o.OrderItems)
+            .Include(o => o.Customer)
+            .FirstOrDefaultAsync(o => o.Id == id && o.Customer.UserId == uid, ct);
+    }
+
+    /// <summary>Flat order-history rows for the current user, newest first. Each row includes any review the user wrote for that line item (LEFT JOIN).</summary>
+    [Authorize]
+    public async Task<IEnumerable<OrderHistoryRow>> GetMyOrderHistoryAsync(
+        ClaimsPrincipal user,
+        [Service] OrderHistoryQuery query,
+        CancellationToken ct)
+    {
+        var uid = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        return await query.ExecuteAsync(uid, ct);
+    }
 }
 
 public record MeResult(string UserId, string DisplayName);

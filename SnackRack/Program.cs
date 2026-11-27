@@ -77,6 +77,7 @@ builder.Services
     .AddAuthorization()
     .AddType<SnackRack.GraphQL.ProductType>()
     .AddType<SnackRack.GraphQL.ReviewType>()
+    .AddType<SnackRack.GraphQL.CustomerType>()
     .AddProjections()
     .AddFiltering()
     .AddSorting();
