@@ -75,6 +75,7 @@ builder.Services
     .AddGraphQLServer()
     .AddQueryType<Query>()
     .AddMutationType<SnackRack.GraphQL.Mutation>()
+    .AddTypeExtension<SnackRack.GraphQL.ReviewMutation>()
     .AddAuthorization()
     .AddType<SnackRack.GraphQL.ProductType>()
     .AddType<SnackRack.GraphQL.ReviewType>()
@@ -88,6 +89,9 @@ builder.Services
     .AddType<SnackRack.GraphQL.OrderCancelFailed>()
     .AddType<SnackRack.GraphQL.ProductsFound>()
     .AddType<SnackRack.GraphQL.SemanticUnavailable>()
+    .AddType<SnackRack.GraphQL.ReviewCreated>()
+    .AddType<SnackRack.GraphQL.ReviewProductNotFound>()
+    .AddType<SnackRack.GraphQL.ReviewSaveFailed>()
     .AddProjections()
     .AddFiltering()
     .AddSorting();
