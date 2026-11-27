@@ -86,6 +86,8 @@ builder.Services
     .AddType<SnackRack.GraphQL.InvalidOrderStatus>()
     .AddType<SnackRack.GraphQL.OrderSubmitFailed>()
     .AddType<SnackRack.GraphQL.OrderCancelFailed>()
+    .AddType<SnackRack.GraphQL.ProductsFound>()
+    .AddType<SnackRack.GraphQL.SemanticUnavailable>()
     .AddProjections()
     .AddFiltering()
     .AddSorting();

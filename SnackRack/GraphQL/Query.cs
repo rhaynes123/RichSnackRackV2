@@ -71,6 +71,20 @@ public class Query
         var uid = user.FindFirstValue(ClaimTypes.NameIdentifier);
         return await query.ExecuteAsync(uid, ct);
     }
+
+    /// <summary>Two-stage search (LIKE then semantic). Returns a union so clients handle unavailability (Ollama down, 5xx) as a distinct case rather than parsing an error string.</summary>
+    public async Task<ISemanticSearchPayload> SearchProductsAsync(
+        string term,
+        ClaimsPrincipal user,
+        [Service] ProductSearchQuery query,
+        CancellationToken ct)
+    {
+        var uid = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        var result = await query.ExecuteAsync(term, uid);
+        if (result.ErrorMessage is null)
+            return new ProductsFound(result.Products);
+        return new SemanticUnavailable(result.ErrorMessage);
+    }
 }
 
 public record MeResult(string UserId, string DisplayName);
